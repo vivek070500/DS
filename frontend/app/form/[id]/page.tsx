@@ -1706,14 +1706,16 @@ export default function FormPage() {
                             className="w-full h-full object-cover"
                           />
                           <div className="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-all duration-200">
-                            <button
-                              type="button"
-                              onClick={() => handleDownloadPhoto(photo)}
-                              className="w-8 h-8 bg-blue-500 hover:bg-blue-600 text-white rounded-full flex items-center justify-center shadow-lg"
-                              title="Download"
-                            >
-                              <Download className="w-4 h-4" />
-                            </button>
+                            {isAdmin && (
+                              <button
+                                type="button"
+                                onClick={() => handleDownloadPhoto(photo)}
+                                className="w-8 h-8 bg-blue-500 hover:bg-blue-600 text-white rounded-full flex items-center justify-center shadow-lg"
+                                title="Download"
+                              >
+                                <Download className="w-4 h-4" />
+                              </button>
+                            )}
                             {!isLocked && (
                               <button
                                 type="button"
