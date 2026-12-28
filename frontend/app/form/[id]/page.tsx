@@ -3,9 +3,10 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter, useParams } from "next/navigation";
 import Header from "@/components/Header";
-import { inspectionApi } from "@/lib/api";
+import PhotoUploader from "@/components/PhotoUploader";
+import { inspectionApi, API_BASE_URL } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
-import type { Inspection, UpdateInspectionRequest, MeasurementRow } from "@/lib/types";
+import type { Inspection, Photo, UpdateInspectionRequest, MeasurementRow } from "@/lib/types";
 import {
   CASE_TYPES,
   FLAT_TYPES,
@@ -40,10 +41,15 @@ import {
   Lock,
   MessageSquareWarning,
   CheckCircle2,
+  Camera,
+  Image as ImageIcon,
+  X,
+  Download,
+  Upload,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-type TabKey = "initial" | "basic" | "property" | "boundaries" | "occupancy" | "financial" | "amenities" | "construction";
+type TabKey = "initial" | "basic" | "property" | "boundaries" | "occupancy" | "financial" | "amenities" | "construction" | "photos";
 
 interface Tab {
   key: TabKey;
@@ -60,6 +66,7 @@ const TABS: Tab[] = [
   { key: "financial", label: "Financial", icon: <DollarSign className="w-4 h-4" /> },
   { key: "amenities", label: "Amenities", icon: <Ruler className="w-4 h-4" /> },
   { key: "construction", label: "Construction", icon: <HardHat className="w-4 h-4" /> },
+  { key: "photos", label: "Photos", icon: <Camera className="w-4 h-4" /> },
 ];
 
 export default function FormPage() {
@@ -78,6 +85,10 @@ export default function FormPage() {
   const [showSubmitConfirm, setShowSubmitConfirm] = useState(false);
   const [lastSaved, setLastSaved] = useState<Date | null>(null);
   const [autoSaveStatus, setAutoSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
+  const [existingPhotos, setExistingPhotos] = useState<Photo[]>([]);
+  const [newPhotos, setNewPhotos] = useState<File[]>([]);
+  const [isUploadingPhotos, setIsUploadingPhotos] = useState(false);
+  const [isDeletingPhoto, setIsDeletingPhoto] = useState<string | null>(null);
   const formDataRef = useRef(formData);
   const saveTimerRef = useRef<NodeJS.Timeout | null>(null);
   const hasLoadedRef = useRef(false);
@@ -146,6 +157,11 @@ export default function FormPage() {
         }
       } catch {
         setFormData(data);
+      }
+
+      // Load existing photos
+      if (data.photos) {
+        setExistingPhotos(data.photos);
       }
 
       hasLoadedRef.current = true;
@@ -248,6 +264,59 @@ export default function FormPage() {
       ...prev,
       measurements: current.filter((_, i) => i !== index),
     }));
+  };
+
+  const handleUploadPhotos = async () => {
+    if (newPhotos.length === 0) return;
+    setIsUploadingPhotos(true);
+    try {
+      await inspectionApi.uploadPhotos(id, newPhotos);
+      // Reload inspection to get updated photo list
+      const data = await inspectionApi.getById(id);
+      if (data.photos) {
+        setExistingPhotos(data.photos);
+      }
+      setNewPhotos([]);
+    } catch (error) {
+      console.error("Error uploading photos:", error);
+      alert("Failed to upload photos");
+    } finally {
+      setIsUploadingPhotos(false);
+    }
+  };
+
+  const handleDeletePhoto = async (photoId: string) => {
+    if (!confirm("Are you sure you want to delete this photo?")) return;
+    setIsDeletingPhoto(photoId);
+    try {
+      await inspectionApi.deletePhoto(id, photoId);
+      setExistingPhotos((prev) => prev.filter((p) => p.id !== photoId));
+    } catch (error) {
+      console.error("Error deleting photo:", error);
+      alert("Failed to delete photo");
+    } finally {
+      setIsDeletingPhoto(null);
+    }
+  };
+
+  const handleDownloadPhoto = async (photo: Photo) => {
+    const photoUrl = photo.file_path.startsWith("http")
+      ? photo.file_path
+      : `${API_BASE_URL}${photo.file_path}`;
+    try {
+      const response = await fetch(photoUrl);
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = photo.file_name || "photo.jpg";
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+    } catch {
+      window.open(photoUrl, "_blank");
+    }
   };
 
   const handleSave = async () => {
@@ -1575,6 +1644,108 @@ export default function FormPage() {
               </div>
             </div>
           )}
+
+          {/* Photos Tab */}
+          {activeTab === "photos" && (
+            <div className="space-y-6">
+              <h3 className="section-title">
+                <Camera className="w-5 h-5 text-primary-600" />
+                Site Photos
+              </h3>
+              <p className="text-sm text-gray-500 -mt-2">
+                Upload photos from the inspection site. Photos with GPS & timestamp can be taken using the camera option.
+              </p>
+
+              {/* Upload new photos (only when not locked) */}
+              {!isLocked && (
+                <div className="space-y-4">
+                  <PhotoUploader photos={newPhotos} onPhotosChange={setNewPhotos} />
+
+                  {newPhotos.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleUploadPhotos}
+                      disabled={isUploadingPhotos}
+                      className="btn-primary flex items-center gap-2"
+                    >
+                      {isUploadingPhotos ? (
+                        <>
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          Uploading {newPhotos.length} photo{newPhotos.length !== 1 ? "s" : ""}...
+                        </>
+                      ) : (
+                        <>
+                          <Upload className="w-4 h-4" />
+                          Upload {newPhotos.length} photo{newPhotos.length !== 1 ? "s" : ""}
+                        </>
+                      )}
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {/* Existing photos */}
+              {existingPhotos.length > 0 ? (
+                <div>
+                  <h4 className="font-semibold text-gray-700 mb-3">
+                    Uploaded Photos ({existingPhotos.length})
+                  </h4>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
+                    {existingPhotos.map((photo) => {
+                      const photoUrl = photo.file_path.startsWith("http")
+                        ? photo.file_path
+                        : `${API_BASE_URL}${photo.file_path}`;
+                      return (
+                        <div
+                          key={photo.id}
+                          className="relative group aspect-square rounded-xl overflow-hidden bg-gray-100 shadow-md"
+                        >
+                          <img
+                            src={photoUrl}
+                            alt={photo.file_name}
+                            className="w-full h-full object-cover"
+                          />
+                          <div className="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-all duration-200">
+                            <button
+                              type="button"
+                              onClick={() => handleDownloadPhoto(photo)}
+                              className="w-8 h-8 bg-blue-500 hover:bg-blue-600 text-white rounded-full flex items-center justify-center shadow-lg"
+                              title="Download"
+                            >
+                              <Download className="w-4 h-4" />
+                            </button>
+                            {!isLocked && (
+                              <button
+                                type="button"
+                                onClick={() => handleDeletePhoto(photo.id)}
+                                disabled={isDeletingPhoto === photo.id}
+                                className="w-8 h-8 bg-red-500 hover:bg-red-600 text-white rounded-full flex items-center justify-center shadow-lg disabled:opacity-50"
+                                title="Delete"
+                              >
+                                {isDeletingPhoto === photo.id ? (
+                                  <Loader2 className="w-4 h-4 animate-spin" />
+                                ) : (
+                                  <X className="w-4 h-4" />
+                                )}
+                              </button>
+                            )}
+                          </div>
+                          <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/50 to-transparent p-2">
+                            <p className="text-white text-xs truncate">{photo.file_name}</p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-center justify-center gap-2 text-gray-400 py-8">
+                  <ImageIcon className="w-5 h-5" />
+                  <span className="text-sm">No photos uploaded yet</span>
+                </div>
+              )}
+            </div>
+          )}
         </fieldset>
 
         {/* Bottom Navigation */}
@@ -1601,7 +1772,7 @@ export default function FormPage() {
             </div>
 
             <div className="flex gap-3">
-              {activeTab === "construction" ? (
+              {activeTab === "photos" ? (
                 isLocked ? (
                   <button
                     onClick={() => router.push(`/preview/${id}`)}
