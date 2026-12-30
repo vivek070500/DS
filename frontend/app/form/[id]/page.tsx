@@ -376,7 +376,7 @@ export default function FormPage() {
   }
 
   return (
-    <div className="min-h-screen pb-24">
+    <div className="min-h-screen pb-24 overflow-x-hidden">
       <Header />
 
       {/* Submit Confirmation Modal */}
@@ -505,7 +505,7 @@ export default function FormPage() {
         </div>
 
         {/* Form Content */}
-        <fieldset disabled={isLocked} className="card p-6 sm:p-8 animate-fade-in animation-delay-100">
+        <fieldset disabled={isLocked} className="card p-4 sm:p-6 md:p-8 animate-fade-in animation-delay-100 overflow-hidden">
           {/* Initial Info Tab */}
           {activeTab === "initial" && (
             <div className="space-y-6">

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState, useRef, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { useDropzone } from "react-dropzone";
 import { Upload, X, Image as ImageIcon, Camera, XCircle, SwitchCamera, Download, MapPin } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -370,8 +371,10 @@ export default function PhotoUploader({
       const file = new File([capturedBlobRef.current], capturedFileName, { type: 'image/jpeg' });
       onPhotosChange([...photosRef.current, file]);
 
-      // Use the object URL directly as thumbnail (very cheap, no copy)
-      setPreviews((prev) => [...prev, capturedPreview]);
+      // Create a small thumbnail for the preview grid to save memory
+      const thumb = await createThumbnail(capturedPreview, 300);
+      URL.revokeObjectURL(capturedPreview);
+      setPreviews((prev) => [...prev, thumb]);
       capturedBlobRef.current = null;
       setCapturedPreview(null);
       setCapturedFileName("");
@@ -440,8 +443,8 @@ export default function PhotoUploader({
       />
 
 
-      {/* Camera Modal */}
-      {showCamera && (
+      {/* Camera Modal — rendered via portal to avoid parent transform breaking fixed positioning */}
+      {showCamera && createPortal(
         <div className="fixed inset-0 bg-black z-50 flex flex-col" style={{ height: '100dvh' }}>
           {/* Header */}
           <div className="bg-gray-900/95 p-2 sm:p-3 flex items-center justify-between flex-shrink-0">
@@ -562,7 +565,8 @@ export default function PhotoUploader({
               </div>
             </>
           )}
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Error message */}
