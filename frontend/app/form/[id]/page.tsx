@@ -93,7 +93,8 @@ export default function FormPage() {
   const saveTimerRef = useRef<NodeJS.Timeout | null>(null);
   const hasLoadedRef = useRef(false);
   const isSubmittedStatus = inspection?.status === "submitted" || inspection?.status === "completed";
-  const isLocked = isSubmittedStatus && !isAdmin;
+  const isOwner = inspection?.created_by_user_id === user?.id;
+  const isLocked = isSubmittedStatus && !isAdmin && !isOwner;
 
   useEffect(() => {
     formDataRef.current = formData;
@@ -418,16 +419,16 @@ export default function FormPage() {
         {/* Submitted Banner */}
         {isSubmittedStatus && (
           <div className={`mb-6 rounded-xl p-4 flex items-center gap-3 animate-fade-in ${
-            isAdmin ? "bg-blue-50 border border-blue-200" : "bg-amber-50 border border-amber-200"
+            !isLocked ? "bg-blue-50 border border-blue-200" : "bg-amber-50 border border-amber-200"
           }`}>
-            <Lock className={`w-5 h-5 flex-shrink-0 ${isAdmin ? "text-blue-600" : "text-amber-600"}`} />
+            <Lock className={`w-5 h-5 flex-shrink-0 ${!isLocked ? "text-blue-600" : "text-amber-600"}`} />
             <div>
-              <p className={`font-medium ${isAdmin ? "text-blue-800" : "text-amber-800"}`}>
+              <p className={`font-medium ${!isLocked ? "text-blue-800" : "text-amber-800"}`}>
                 This inspection has been submitted
               </p>
-              <p className={`text-sm ${isAdmin ? "text-blue-600" : "text-amber-600"}`}>
-                {isAdmin
-                  ? "You have admin access — you can still edit this form."
+              <p className={`text-sm ${!isLocked ? "text-blue-600" : "text-amber-600"}`}>
+                {!isLocked
+                  ? "You can still edit this form."
                   : "Submitted forms are read-only and cannot be edited."}
               </p>
             </div>

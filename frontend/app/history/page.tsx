@@ -25,7 +25,7 @@ import {
 
 export default function HistoryPage() {
   const router = useRouter();
-  const { isAuthenticated, isLoading: authLoading, isAdmin } = useAuth();
+  const { isAuthenticated, isLoading: authLoading, isAdmin, user } = useAuth();
   const [isLoading, setIsLoading] = useState(true);
   const [inspections, setInspections] = useState<Inspection[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
@@ -333,13 +333,15 @@ export default function HistoryPage() {
             {filteredInspections.map((inspection) => (
               <div
                 key={inspection.id}
-                onClick={() =>
+                onClick={() => {
+                  const isSubmitted = inspection.status === "submitted" || inspection.status === "completed";
+                  const canEdit = isAdmin || inspection.created_by_user_id === user?.id;
                   router.push(
-                    inspection.status === "submitted" || inspection.status === "completed"
+                    isSubmitted && !canEdit
                       ? `/preview/${inspection.id}`
                       : `/form/${inspection.id}`
-                  )
-                }
+                  );
+                }}
                 className="card p-4 sm:p-6 cursor-pointer hover:shadow-lg transition-all duration-300 group"
               >
                 <div className="flex items-start justify-between gap-3 sm:gap-4">

@@ -40,6 +40,7 @@ export interface Inspection {
   id: string;
   created_at: string;
   updated_at: string;
+  created_by_user_id: string;
   status: "draft" | "submitted" | "completed";
 
   // Initial Info
